@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gliders that add: a 4-bit calculator in Conway's Game of Life</title>
+<meta name="description" content="A working 4-bit adder/subtractor built from glider guns, collisions and eaters, running live in your browser in Conway's Game of Life. Explore it block by block.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 3'%3E%3Cpath fill='%2338bdf8' d='M1 0h1v1H1zM2 1h1v1H2zM0 2h3v1H0z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<nav class="site" aria-label="Main">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top">Gliders that add</a>
+    <ul>
+      <li><a href="#calculator">Calculator</a></li>
+      <li><a href="#blocks">Block by block</a></li>
+      <li class="wide-only"><a href="#full-adder">Full adder</a></li>
+      <li class="wide-only"><a href="#ripple">4 bits</a></li>
+      <li class="mid-only"><a href="#making-of">How it was made</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main id="top" class="wrap">
+
+<section class="hero" id="calculator">
+  <div class="hero-head">
+    <p class="meta">Conway's Game of Life · B3/S23 · 1440 × 1912 cells</p>
+    <h1>A 4-bit calculator<br>built from gliders</h1>
+    <p class="lede">Pick two numbers. The page flips input switches on a Game of Life board, runs the plain
+      Life rules, and reads the answer off the board: an output bit is 1 if gliders are reaching its lane.
+      It uses 54 glider guns and 68 collisions, and none of it is scripted.</p>
+  </div>
+
+  <div class="calc" id="calc-panel">
+    <div class="calc-bar">
+      <div class="operand" data-operand="a">
+        <div class="op-name">A</div>
+        <div class="bits"></div>
+        <div class="op-num"><button class="nudge" data-d="-1" aria-label="A minus one">−</button><output>0</output><button class="nudge" data-d="1" aria-label="A plus one">+</button></div>
+      </div>
+      <div class="opsel" role="radiogroup" aria-label="Operation">
+        <button data-op="+" aria-pressed="true" title="add">+</button>
+        <button data-op="-" aria-pressed="false" title="subtract">−</button>
+      </div>
+      <div class="operand" data-operand="b">
+        <div class="op-name">B</div>
+        <div class="bits"></div>
+        <div class="op-num"><button class="nudge" data-d="-1" aria-label="B minus one">−</button><output>0</output><button class="nudge" data-d="1" aria-label="B plus one">+</button></div>
+      </div>
+      <div class="result">
+        <span class="eq">=</span>
+        <div class="seg" id="seg" aria-live="polite"></div>
+        <div class="result-bits" id="result-bits"></div>
+      </div>
+    </div>
+    <div class="calc-foot">
+      <div class="calc-status" id="calc-status"></div>
+      <p class="result-note" id="result-note"></p>
+      <div class="presets">
+        <span>try</span>
+        <button data-preset="15,1,+">15 + 1</button>
+        <button data-preset="9,6,+">9 + 6</button>
+        <button data-preset="3,5,-">3 − 5</button>
+        <button data-preset="12,4,-">12 − 4</button>
+      </div>
+    </div>
+  </div>
+  <div class="hero-sim" id="hero-bench"></div>
+
+  <ul class="legend">
+    <li><i style="--c:var(--a)"></i>A wires</li>
+    <li><i style="--c:var(--b)"></i>B wires</li>
+    <li><i style="--c:var(--c1)"></i>carry = 1</li>
+    <li><i style="--c:var(--c0)"></i>carry = 0</li>
+    <li><i style="--c:var(--gate)"></i>gate streams</li>
+    <li><i style="--c:var(--sum)"></i>sum</li>
+    <li><i style="--c:var(--eater)"></i>eaters</li>
+    <li><i style="--c:var(--switch)"></i>input switch (bit = 0)</li>
+    <li><i class="ring"></i>crossing</li>
+    <li><i class="diamond"></i>halving crossing</li>
+  </ul>
+</section>
+
+<section class="part" id="blocks">
+  <div class="section-head">
+    <p class="meta">Part 1</p>
+    <h2>Build it block by block</h2>
+    <p>Every simulation below is a real Life pattern you can poke at. Flip the inputs and watch the
+      change travel. Each truth table ticks off a row once the board itself has produced that row's
+      answer.</p>
+  </div>
+
+  <article class="card" data-gate="wire">
+    <div class="card-text">
+      <div class="card-num">01</div>
+      <h3>A bit is a stream of gliders</h3>
+      <p class="formula">1 = gliders · 0 = empty lane</p>
+      <p>A <b>glider</b> is five cells that rebuild themselves one cell further along a diagonal every
+        4 generations. A <b>Gosper glider gun</b> fires one every 30 generations, so a gun works as a
+        clock, and its stream is a wire carrying a 1.</p>
+      <p>To make an input 0 we park an <b>eater</b> (seven cells, shown red) in front of the gun, and it
+        swallows every glider. Clicking a bit adds or removes that eater while the board runs. The
+        new value then travels at the speed of the gliders, one cell per 4 generations, which is the
+        wire delay of this world.</p>
+    </div>
+    <div class="card-sim"><div class="bench-slot"></div><div class="io"></div></div>
+  </article>
+
+  <article class="card" data-gate="cross">
+    <div class="card-text">
+      <div class="card-num">02</div>
+      <h3>Crossing is a gate</h3>
+      <p class="formula">x → x ∧ ¬y &nbsp; y → y ∧ ¬x</p>
+      <p>Aim two streams across each other with the right timing, and every collision destroys
+        <i>both</i> gliders. A glider gets through only if the other lane is empty at that instant.
+        That gives <b>inhibition</b>, and every gate on this page is built from it.</p>
+      <p>Timing is everything. A collision depends on the streams' relative phase (mod 30) and lane
+        parity. A brute-force search over all 60 cases found 12 that annihilate cleanly every time
+        (circles on the board) and 3 that "halve" (diamonds, used in block 06). No timing lets two
+        streams pass through each other, so every crossing in a layout is a gate.</p>
+    </div>
+    <div class="card-sim"><div class="bench-slot"></div><div class="io"></div></div>
+  </article>
+
+  <article class="card" data-gate="not">
+    <div class="card-text">
+      <div class="card-num">03</div>
+      <h3>NOT: a gun with a hole punched in it</h3>
+      <p class="formula">out = 1 ∧ ¬x = ¬x</p>
+      <p>Cross the input with a gun stream that is always on (violet). The gun's gliders get through
+        exactly where <i>x</i> has none. The input is used up in the crossing and runs into an eater.</p>
+      <p>So a gun acts as the constant 1, and inhibition by a constant is an inverter.</p>
+    </div>
+    <div class="card-sim"><div class="bench-slot"></div><div class="io"></div></div>
+  </article>
+
+  <article class="card" data-gate="and">
+    <div class="card-text">
+      <div class="card-num">04</div>
+      <h3>AND: two inhibitions in a row</h3>
+      <p class="formula">y ∧ ¬(¬x) = x ∧ y</p>
+      <p>The gun first crosses <i>x</i>, so it leaves carrying ¬x. That stream then crosses <i>y</i>,
+        and <i>y</i> survives only where ¬x is empty, which means where <i>x</i> is present.</p>
+      <p>It's a two-gate circuit built from one primitive, much as a NAND-only design does it. The
+        gun's stream is used up on <i>y</i> and ends in an eater.</p>
+    </div>
+    <div class="card-sim"><div class="bench-slot"></div><div class="io"></div></div>
+  </article>
+
+  <article class="card" data-gate="or">
+    <div class="card-text">
+      <div class="card-num">05</div>
+      <h3>OR: one gun sweeps two wires</h3>
+      <p class="formula">NOR(x, y) → ¬NOR = x ∨ y</p>
+      <p>A single gun stream can cross several wires in a row. Any glider on <i>x</i> <i>or</i> <i>y</i>
+        knocks out the gun's glider, so what comes out the far side is NOR(x, y). A second gun
+        inverts that back into OR.</p>
+      <p>This <b>sweep</b> is the workhorse of the adder: one gun crossing three wires computes a
+        3-input NOR. As a side effect it leaves useful products like <i>x ∧ y</i> on the wires it
+        crossed.</p>
+    </div>
+    <div class="card-sim"><div class="bench-slot"></div><div class="io"></div></div>
+  </article>
+
+  <article class="card" data-gate="fanout">
+    <div class="card-text">
+      <div class="card-num">06</div>
+      <h3>Fanout: making a copy</h3>
+      <p class="formula">x → ¬x, ¬x</p>
+      <p>A signal is used up by the first crossing it meets, and Life has no splitter. The fix is a
+        different collision. At a few special timings one glider <b>survives</b> the crash and the
+        other is destroyed, leaving a small 7-cell still life. The next glider from the
+        destroyed glider's stream deletes that still life and dies with it.</p>
+      <p>The result: <i>x</i> (going up) wipes out every glider of the first gun and survives at half
+        rate. A half-rate stream still kills every glider of a second gun. That gives two
+        full-strength copies of ¬x from one signal. (Diamonds mark these crossings.)</p>
+    </div>
+    <div class="card-sim"><div class="bench-slot"></div><div class="io"></div></div>
+  </article>
+</section>
+
+<section class="part" id="full-adder">
+  <div class="section-head">
+    <p class="meta">Part 2</p>
+    <h2>The full adder, one gun at a time</h2>
+    <p>A full adder computes <span class="mono">carry = majority(a, b, c)</span> and
+      <span class="mono">sum = a ⊕ b ⊕ c</span>. Parity is the awkward part. A sweep can only compute
+      <i>monotone</i> functions of the wires it crosses: adding gliders to an input can never add
+      gliders to those wires' outputs, so XOR is out of reach. Copying every input to get its
+      complement would cost a fanout each.</p>
+  </div>
+
+  <div class="callout">
+    <div>
+      <h3>Two wires per bit (dual rail)</h3>
+      <p>Each bit travels on two wires: the <span class="mono">=1</span> rail carries gliders when the
+        bit is 1, and the <span class="mono">=0</span> rail carries them when it is 0. Exactly one rail
+        is ever on. Every function we need is now monotone in the rails, and NOT is free: swap the
+        two wires.</p>
+    </div>
+    <div class="eqs">
+      <div><span class="mono">carry₁ = maj(a₁, b₁, c₁)</span></div>
+      <div><span class="mono">carry₀ = maj(a₀, b₀, c₀)</span></div>
+      <div><span class="mono">sum₁ = a₁b₁c₁ + (a₁ + b₁ + c₁)·carry₀</span></div>
+      <p>The sum line is the same identity a CMOS <i>mirror adder</i> uses: the sum is 1 if all three
+        inputs are 1, or if at least one is 1 and there is no carry.</p>
+    </div>
+  </div>
+
+  <article class="card build" id="fa-card">
+    <div class="card-text">
+      <div class="stepper" id="fa-steps"></div>
+      <h3 id="fa-title"></h3>
+      <p id="fa-text"></p>
+      <div class="stepnav">
+        <button id="fa-prev">← previous</button>
+        <button id="fa-next" class="primary">next gun →</button>
+      </div>
+      <p class="small">New wires for the current step are highlighted. Each step restarts the board
+        with only the parts built so far, so you can see what every wire carries before the next gun
+        is added. Unfinished wires run into eaters.</p>
+    </div>
+    <div class="card-sim"><div class="bench-slot"></div><div class="io"></div></div>
+  </article>
+</section>
+
+<section class="part" id="ripple">
+  <div class="section-head">
+    <p class="meta">Part 3</p>
+    <h2>Four slices make the calculator</h2>
+  </div>
+  <article class="card build wide" id="rc-card">
+    <div class="card-text">
+      <div class="stepper" id="rc-steps"></div>
+      <h3>Ripple-carry, the long way round</h3>
+      <p>The 4-bit adder is four copies of the full adder, each shifted down and to the right, the same
+        ripple-carry chain as in a textbook datapath. A slice's carry-out rails (amber) run on to become
+        the next slice's carry-in. Since the carry has to cross every slice, the worst case
+        (like 15 + 1) is the last to settle, after about 7,200 generations.</p>
+      <p><b>Subtraction is free.</b> A − B = A + ¬B + 1. With dual rail, ¬B just swaps each B bit's two
+        wires, and "+ 1" sets the carry-in to 1. That's exactly what an ALU does with an XOR on B, and
+        it's why ARM's carry flag after <span class="mono">SUBS</span> means "no borrow". The carry out
+        of slice 3 is that flag.</p>
+      <p class="small">Add slices one at a time with the buttons above. This view has its own inputs.
+        The big calculator at the top is the same circuit with all four slices.</p>
+    </div>
+    <div class="card-sim"><div class="bench-slot"></div><div class="io"></div></div>
+  </article>
+</section>
+
+<section class="part" id="making-of">
+  <div class="section-head">
+    <p class="meta">Part 4</p>
+    <h2>How it was made</h2>
+  </div>
+  <ol class="process">
+    <li><h4>A fast engine</h4><p>A bit-packed Life engine stores 32 cells per machine word and
+      counts neighbours with bit-sliced half and full adders, so an adder is used to simulate the
+      adder. The full calculator runs at a few thousand generations per second in the browser.</p></li>
+    <li><h4>Search every collision</h4><p>Two perpendicular P30 streams can meet in 30 × 2 ways
+      (relative phase × lane parity). Each case was simulated against randomised traffic patterns.
+      12 annihilate cleanly every time, 3 are halving reactions, and none let gliders pass
+      through.</p></li>
+    <li><h4>Lay it out as a crossbar</h4><p>Rows are south-east streams; columns go north-east or
+      south-west. Each crossing is chosen on purpose as a gate. The adder slice orders its 10 rows
+      and 5 columns so that the only crossings are the ones the logic needs.</p></li>
+    <li><h4>Solve the timing</h4><p>Each gun gets a phase (mod 30) and a lane parity so that every
+      crossing lands in a working collision class. A small constraint solver finds these, and a
+      geometry checker keeps gun bodies, eaters and streams from touching.</p></li>
+    <li><h4>Prove it in Life</h4><p>The tests simulate every gate on every input, the full adder on
+      all 8 inputs, and the calculator on all 512 additions and subtractions. They also flip inputs
+      mid-run and check that the board ends up cell-for-cell the same as a fresh start.</p></li>
+  </ol>
+  <div class="stats" id="stats"></div>
+</section>
+
+</main>
+
+<footer class="site wrap">
+  <p>Built on John Conway's Game of Life (1970) and Bill Gosper's glider gun. Everything on this page
+    runs the B3/S23 rule in your browser, without a server or any libraries.</p>
+  <a href="#top">Back to top</a>
+</footer>
+</body>
+</html>

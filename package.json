@@ -1,0 +1,13 @@
+{
+  "name": "life-in-life-calculator",
+  "version": "1.0.0",
+  "description": "A 4-bit calculator whose logic runs inside Conway's Game of Life: glider streams, Gosper guns and collision gates.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/",
+    "build": "node tools/build-circuits.js",
+    "serve": "node tools/serve.js"
+  },
+  "license": "MIT"
+}
